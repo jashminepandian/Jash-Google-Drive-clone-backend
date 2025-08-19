@@ -23,9 +23,9 @@ declare global {
 // Import your route modules
 import authRoutes from './routes/auth.routes';
 import protectedRoutes from './routes/protected.routes';
-import fileRoutes from './routes/files';  // ✅ correct if files.ts exports default
+import fileRoutes from './routes/files';
 import folderRoutes from './routes/folders';
-import searchRoutes from './routes/search'; // <-- Added search routes import
+import searchRoutes from './routes/search';
 
 import './config/passport'; // Initialize passport strategies
 
@@ -35,7 +35,7 @@ console.log('protectedRoutes:', protectedRoutes);
 console.log('fileRoutes:', fileRoutes);
 console.log('typeof fileRoutes:', typeof fileRoutes);
 console.log('folderRoutes:', folderRoutes);
-console.log('searchRoutes:', searchRoutes); // <-- Log searchRoutes
+console.log('searchRoutes:', searchRoutes);
 
 const app = express();
 
@@ -64,7 +64,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api', protectedRoutes);
 app.use('/api/files', fileRoutes);
 app.use('/api/folders', folderRoutes);
-app.use('/api', searchRoutes);  // <-- Mounted search routes here
+app.use('/api', searchRoutes);
 
 // Test route to verify Prisma DB connection
 app.get('/api/permissions', async (req: Request, res: Response) => {
@@ -77,23 +77,17 @@ app.get('/api/permissions', async (req: Request, res: Response) => {
   }
 });
 
+// Test route to verify server is running
+app.get('/', (_req, res) => {
+  res.send('Server is up and running!');
+});
+
 // Global error handler
 app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   console.error('Unhandled error:', err);
   res.status(500).json({ error: 'Internal Server Error' });
 });
 
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-  console.log(`✅ Server running on port ${PORT}`);
-  console.log('🔐 Auth routes mounted at /api/auth');
-  console.log('📂 File routes mounted at /api/files');
-  console.log('📁 Folder routes mounted at /api/folders');
-  console.log('🔍 Search routes mounted at /api/search');
-});
-
-app.get('/', (req, res) => {
-  res.send('Server is up and running!');
-});
-
+// 👉 IMPORTANT: do NOT call app.listen() in a Vercel serverless function
+// Simply export the Express app
 export default app;
