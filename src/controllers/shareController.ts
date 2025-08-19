@@ -1,60 +1,52 @@
-import { Request, Response } from 'express';
-import prisma from '../prismaClient';
+import { Router, Response } from "express";
+import prisma from "../prismaClient";
+import { authenticateJWT, AuthRequest } from "../middlewares/auth.middleware";
 
-// Create a share link
-export const createShareLink = async (req: Request, res: Response) => {
+const router = Router();
+
+router.use(authenticateJWT);
+
+// Create share link
+router.post("/", async (req: AuthRequest, res: Response) => {
   try {
-    const { fileId, role } = req.body;
-    const userId = req.user?.id; // coming from authenticateJWT middleware
-
-    if (!fileId || !role) {
-      return res.status(400).json({ success: false, message: 'fileId and role are required' });
+    const { fileId, role, expiresAt } = req.body;
+    if (!fileId || !role || !expiresAt) {
+      return res.status(400).json({ message: "fileId, role, and expiresAt are required" });
     }
 
-    const shareLink = await prisma.shareLinks.create({
+    const share = await prisma.shareLinks.create({
       data: {
         fileId,
-        userId: userId!, // non-null assertion since user is authenticated
         role,
-        // Uncomment these two lines ONLY if they exist in schema.prisma
-        // createdBy: userId!,
-        // expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000) // 7 days expiry
+        expiresAt: new Date(expiresAt),
+        userId: req.user!.id,
+        createdBy: req.user!.id,
       },
     });
 
-    res.status(201).json({ success: true, data: shareLink });
-  } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(201).json(share);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Error creating share link" });
   }
-};
+});
 
-// Get all share links for the logged-in user
-export const getShareLinks = async (req: Request, res: Response) => {
+// Get shared file
+router.get("/:id", async (req: AuthRequest, res: Response) => {
   try {
-    const userId = req.user?.id;
-
-    const links = await prisma.shareLinks.findMany({
-      where: { userId: userId! },
+    const { id } = req.params;
+    const share = await prisma.shareLinks.findUnique({
+      where: { id },
       include: { file: true },
     });
 
-    res.json({ success: true, data: links });
-  } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    if (!share) return res.status(404).json({ message: "Share link not found" });
+
+    res.json(share);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Error fetching share link" });
   }
-};
+});
 
-// Delete a share link
-export const deleteShareLink = async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-
-    await prisma.shareLinks.delete({
-      where: { id },
-    });
-
-    res.json({ success: true, message: 'Share link deleted successfully' });
-  } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-};
+export default router;

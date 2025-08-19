@@ -1,28 +1,42 @@
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+// src/utils/PermissionUtils.ts
+import prisma from "../prismaClient";
 
 /**
- * Check if a user has the required role permission on a file.
- * @param fileId - the file's ID
- * @param userId - the user's ID
- * @param requiredRoles - array of allowed roles e.g. ["view", "edit", "owner"]
- * @returns boolean if user has required permission
+ * Check if a user has access to a specific file
+ * @param fileId - ID of the file
+ * @param userId - ID of the user
+ * @returns true if user owns the file, false otherwise
  */
-export async function checkFilePermission(
+export const canAccessFile = async (fileId: string, userId: string): Promise<boolean> => {
+  const file = await prisma.file.findUnique({ where: { id: fileId } });
+  if (!file) return false;
+  return file.userId === userId;
+};
+
+/**
+ * Check if a user has access to a specific folder
+ * @param folderId - ID of the folder
+ * @param userId - ID of the user
+ * @returns true if user owns the folder, false otherwise
+ */
+export const canAccessFolder = async (folderId: string, userId: string): Promise<boolean> => {
+  const folder = await prisma.folder.findUnique({ where: { id: folderId } });
+  if (!folder) return false;
+  return folder.userId === userId;
+};
+
+/**
+ * Optional: Check if user can modify a file inside a folder
+ * @param fileId - ID of the file
+ * @param folderId - ID of the folder
+ * @param userId - ID of the user
+ */
+export const canModifyFileInFolder = async (
   fileId: string,
-  userId: string,
-  requiredRoles: string[]
-): Promise<boolean> {
-  if (!fileId || !userId) return false;
-
-  const permission = await prisma.permissions.findFirst({
-    where: {
-      file_id: fileId,
-      shared_with: userId,
-      role: { in: requiredRoles },
-    },
-  });
-
-  return !!permission;
-}
+  folderId: string,
+  userId: string
+): Promise<boolean> => {
+  const file = await prisma.file.findUnique({ where: { id: fileId } });
+  if (!file || file.folderId !== folderId) return false;
+  return file.userId === userId;
+};

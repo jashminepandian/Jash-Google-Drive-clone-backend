@@ -1,5 +1,5 @@
 import { Router } from "express";
-import authMiddleware from "../middlewares/auth.middleware";
+import { authenticateJWT } from "../middlewares/auth.middleware"; // Use named import, fix if auth.middleware.ts exports named
 import {
   uploadFile,
   getFiles,
@@ -10,19 +10,10 @@ import {
 
 const router = Router();
 
-// Upload file
-router.post("/upload", authMiddleware, uploadFile);
-
-// Get all files
-router.get("/", authMiddleware, getFiles);
-
-// Get file by ID
-router.get("/:id", authMiddleware, getFileById);
-
-// Update file
-router.put("/:id", authMiddleware, updateFile);
-
-// Delete file
-router.delete("/:id", authMiddleware, deleteFile);
+router.post("/upload", authenticateJWT, uploadFile);
+router.get("/", authenticateJWT, getFiles);
+router.get("/:id", authenticateJWT, getFileById);
+router.put("/:id", authenticateJWT, updateFile);
+router.delete("/:id", authenticateJWT, deleteFile);
 
 export default router;

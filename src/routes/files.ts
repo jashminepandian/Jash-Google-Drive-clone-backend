@@ -1,140 +1,102 @@
-import { Router, Request, Response } from 'express';
-import { v4 as uuidv4 } from 'uuid';
-import { getSignedUrl as s3GetSignedUrl } from '../services/storageService';
-import prisma from '../prismaClient';
+import express, { Request, Response } from "express";
+import prisma from "../prismaClient";
+import { authenticateJWT } from "../middlewares/auth.middleware";
 
-const router = Router();
+const router = express.Router();
 
-/**
- * @route POST /api/files/share/:id
- * @desc Generate a share token and link for a file (valid for 1 day)
- */
-router.post('/share/:id', async (req: Request, res: Response) => {
+// Protect all routes
+router.use(authenticateJWT);
+
+// Upload a new file
+router.post("/", async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
-    if (!id) {
-      return res.status(400).json({ message: 'File ID is required' });
+    const { name, path, size, type, folderId } = req.body;
+    if (!name || !path) {
+      return res.status(400).json({ message: "Name and path required" });
     }
 
-    const token = uuidv4();
-
-    await prisma.fileShare.create({
+    const file = await prisma.file.create({
       data: {
-        fileId: id,
-        token,
-        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        name,
+        path,
+        size: size || 0,
+        type: type || null,
+        folderId: folderId || null,
+        userId: req.user!.id, // thanks to express.d.ts
       },
     });
 
-    const baseUrl = process.env.APP_BASE_URL || `${req.protocol}://${req.get('host')}`;
-    const shareLink = `${baseUrl}/api/files/access/${token}`;
-
-    return res.status(201).json({ shareLink });
+    res.status(201).json(file);
   } catch (error) {
-    console.error('Error generating share link:', error instanceof Error ? error.message : error);
-    return res.status(500).json({ message: 'Error generating share link' });
+    console.error(error);
+    res.status(500).json({ message: "Error uploading file" });
   }
 });
 
-/**
- * @route GET /api/files/access/:token
- * @desc Validate token and return the shared file metadata/info
- */
-router.get('/access/:token', async (req: Request, res: Response) => {
+// Get all files for current user
+router.get("/", async (req: Request, res: Response) => {
   try {
-    const { token } = req.params;
-    if (!token) {
-      return res.status(400).json({ message: 'Token is required' });
+    const files = await prisma.file.findMany({
+      where: { userId: req.user!.id },
+      orderBy: { createdAt: "desc" },
+    });
+    res.json(files);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Error fetching files" });
+  }
+});
+
+// Get single file by ID
+router.get("/:id", async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const file = await prisma.file.findUnique({ where: { id } });
+    if (!file) {
+      return res.status(404).json({ message: "File not found" });
+    }
+    res.json(file);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Error fetching file" });
+  }
+});
+
+// Create share link
+router.post("/share", async (req: Request, res: Response) => {
+  try {
+    const { fileId } = req.body;
+    if (!fileId) {
+      return res.status(400).json({ message: "File ID required" });
     }
 
-    const share = await prisma.fileShare.findUnique({ where: { token } });
+    const token = Math.random().toString(36).substring(2);
 
-    if (!share || share.expiresAt < new Date()) {
-      return res.status(404).json({ message: 'Share link expired or invalid' });
+    const share = await prisma.shareLink.create({
+      data: { token, fileId },
+    });
+
+    res.json({ message: "Share link created", token: share.token });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Error creating share link" });
+  }
+});
+
+// Get shared file by token (no auth needed)
+router.get("/share/:token", async (req: Request, res: Response) => {
+  try {
+    const { token } = req.params;
+    const share = await prisma.shareLink.findUnique({ where: { token } });
+    if (!share) {
+      return res.status(404).json({ message: "Share link not found" });
     }
 
     const file = await prisma.file.findUnique({ where: { id: share.fileId } });
-    if (!file) {
-      return res.status(404).json({ message: 'File not found' });
-    }
-
-    return res.json(file);
+    res.json(file);
   } catch (error) {
-    console.error('Error accessing shared file:', error instanceof Error ? error.message : error);
-    return res.status(500).json({ message: 'Error accessing shared file' });
-  }
-});
-
-/**
- * @route GET /api/files/signed-url/:id
- * @desc Get a signed URL for direct download from storage service (e.g., AWS S3)
- */
-router.get('/signed-url/:id', async (req: Request, res: Response) => {
-  try {
-    const { id } = req.params;
-    if (!id) {
-      return res.status(400).json({ message: 'File ID is required' });
-    }
-
-    const file = await prisma.file.findUnique({ where: { id } });
-    if (!file) {
-      return res.status(404).json({ message: 'File not found' });
-    }
-
-    const signedUrl = await s3GetSignedUrl(file.storagePath, 60);
-
-    return res.json({ signedUrl });
-  } catch (error) {
-    console.error('Error generating signed URL:', error instanceof Error ? error.message : error);
-    return res.status(500).json({ message: 'Error generating signed URL' });
-  }
-});
-
-/**
- * @route GET /api/files/search
- * @desc Search files using PostgreSQL full-text search with pagination
- * Query params:
- *    q (string) - search query (required)
- *    page (number) - page number (optional, default 1)
- *    limit (number) - results per page (optional, default 10)
- */
-router.get('/search', async (req: Request, res: Response) => {
-  try {
-    const q = (req.query.q as string) || '';
-    if (!q.trim()) {
-      return res.status(400).json({ message: 'Search query (q) is required' });
-    }
-
-    const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 10;
-    const offset = (page - 1) * limit;
-
-    // Note: Replace "File" and "content" with your actual table and searchable column names
-    const results = await prisma.$queryRaw`
-      SELECT *
-      FROM "File"
-      WHERE to_tsvector('english', "content") @@ plainto_tsquery('english', ${q})
-      ORDER BY "createdAt" DESC
-      LIMIT ${limit}
-      OFFSET ${offset};
-    `;
-
-    // Optional: you can add total count for pagination client-side
-    const totalResults = await prisma.$queryRaw`
-      SELECT COUNT(*)
-      FROM "File"
-      WHERE to_tsvector('english', "content") @@ plainto_tsquery('english', ${q});
-    `;
-
-    return res.json({
-      results,
-      page,
-      limit,
-      total: Number(totalResults[0].count),
-    });
-  } catch (error) {
-    console.error('Error searching files:', error instanceof Error ? error.message : error);
-    return res.status(500).json({ message: 'Search failed' });
+    console.error(error);
+    res.status(500).json({ message: "Error fetching shared file" });
   }
 });
 

@@ -1,68 +1,62 @@
-import { Request, Response } from 'express';
+// src/controllers/folderController.ts
+import { Router, Request, Response } from "express";
+import prisma from "../prismaClient";
+import { authenticateJWT } from "../middlewares/auth.middleware";
 
-// Soft delete a folder (set is_deleted = true)
-export const softDeleteFolder = async (req: Request, res: Response) => {
-  const { folderId } = req.params;
-  const userId = req.user?.id;
+const router = Router();
 
-  if (!folderId || !userId) {
-    return res.status(400).json({ error: "Folder ID and user authentication required" });
-  }
+router.use(authenticateJWT);
 
+// Create folder
+router.post("/", async (req: Request, res: Response) => {
   try {
-    await req.prisma.folders.update({
-      where: { id: folderId },
-      data: { is_deleted: true },
-    });
+    const { name, parent_id } = req.body;
+    if (!name) return res.status(400).json({ message: "Folder name required" });
 
-    res.json({ message: "Folder moved to trash (soft deleted)" });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Failed to soft delete folder" });
-  }
-};
-
-// List all folders in trash for the authenticated user
-export const listTrashFolders = async (req: Request, res: Response) => {
-  const userId = req.user?.id;
-
-  if (!userId) {
-    return res.status(401).json({ error: "Unauthorized" });
-  }
-
-  try {
-    const trashedFolders = await req.prisma.folders.findMany({
-      where: {
-        user_id: userId,
-        is_deleted: true,
+    const folder = await prisma.folder.create({
+      data: {
+        name,
+        parent_id: parent_id || null,
+        user_id: req.user!.id,
       },
     });
 
-    res.json(trashedFolders);
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Failed to list trash folders" });
+    res.status(201).json(folder);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Error creating folder" });
   }
-};
+});
 
-// Restore a soft-deleted folder (set is_deleted = false)
-export const restoreFolder = async (req: Request, res: Response) => {
-  const { folderId } = req.params;
-  const userId = req.user?.id;
-
-  if (!folderId || !userId) {
-    return res.status(400).json({ error: "Folder ID and user authentication required" });
-  }
-
+// Get all folders for the current user
+router.get("/", async (req: Request, res: Response) => {
   try {
-    await req.prisma.folders.update({
-      where: { id: folderId },
-      data: { is_deleted: false },
+    const folders = await prisma.folder.findMany({
+      where: { user_id: req.user!.id, is_deleted: false },
+      include: { other_folders: true, files: true },
+    });
+    res.json(folders);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Error fetching folders" });
+  }
+});
+
+// Soft delete a folder
+router.delete("/:id", async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+
+    const folder = await prisma.folder.update({
+      where: { id },
+      data: { is_deleted: true },
     });
 
-    res.json({ message: "Folder restored from trash" });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Failed to restore folder" });
+    res.json({ message: "Folder deleted", folder });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Error deleting folder" });
   }
-};
+});
+
+export default router;
