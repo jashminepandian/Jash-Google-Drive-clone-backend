@@ -1,65 +1,62 @@
 "use strict";
-Object.defineProperty(exports, "__esModule", { value: true });
-exports.restoreFolder = exports.listTrashFolders = exports.softDeleteFolder = void 0;
-// Soft delete a folder (set is_deleted = true)
-const softDeleteFolder = async (req, res) => {
-    const { folderId } = req.params;
-    const userId = req.user?.id;
-    if (!folderId || !userId) {
-        return res.status(400).json({ error: "Folder ID and user authentication required" });
-    }
-    try {
-        await req.prisma.folders.update({
-            where: { id: folderId },
-            data: { is_deleted: true },
-        });
-        res.json({ message: "Folder moved to trash (soft deleted)" });
-    }
-    catch (error) {
-        console.error(error);
-        res.status(500).json({ error: "Failed to soft delete folder" });
-    }
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
 };
-exports.softDeleteFolder = softDeleteFolder;
-// List all folders in trash for the authenticated user
-const listTrashFolders = async (req, res) => {
-    const userId = req.user?.id;
-    if (!userId) {
-        return res.status(401).json({ error: "Unauthorized" });
-    }
+Object.defineProperty(exports, "__esModule", { value: true });
+// src/controllers/folderController.ts
+const express_1 = require("express");
+const prismaClient_1 = __importDefault(require("../prismaClient"));
+const auth_middleware_1 = require("../middlewares/auth.middleware");
+const router = (0, express_1.Router)();
+router.use(auth_middleware_1.authenticateJWT);
+// Create folder
+router.post("/", async (req, res) => {
     try {
-        const trashedFolders = await req.prisma.folders.findMany({
-            where: {
-                user_id: userId,
-                is_deleted: true,
+        const { name, parent_id } = req.body;
+        if (!name)
+            return res.status(400).json({ message: "Folder name required" });
+        const folder = await prismaClient_1.default.folder.create({
+            data: {
+                name,
+                parent_id: parent_id || null,
+                user_id: req.user.id,
             },
         });
-        res.json(trashedFolders);
+        res.status(201).json(folder);
     }
-    catch (error) {
-        console.error(error);
-        res.status(500).json({ error: "Failed to list trash folders" });
+    catch (err) {
+        console.error(err);
+        res.status(500).json({ message: "Error creating folder" });
     }
-};
-exports.listTrashFolders = listTrashFolders;
-// Restore a soft-deleted folder (set is_deleted = false)
-const restoreFolder = async (req, res) => {
-    const { folderId } = req.params;
-    const userId = req.user?.id;
-    if (!folderId || !userId) {
-        return res.status(400).json({ error: "Folder ID and user authentication required" });
-    }
+});
+// Get all folders for the current user
+router.get("/", async (req, res) => {
     try {
-        await req.prisma.folders.update({
-            where: { id: folderId },
-            data: { is_deleted: false },
+        const folders = await prismaClient_1.default.folder.findMany({
+            where: { user_id: req.user.id, is_deleted: false },
+            include: { other_folders: true, files: true },
         });
-        res.json({ message: "Folder restored from trash" });
+        res.json(folders);
     }
-    catch (error) {
-        console.error(error);
-        res.status(500).json({ error: "Failed to restore folder" });
+    catch (err) {
+        console.error(err);
+        res.status(500).json({ message: "Error fetching folders" });
     }
-};
-exports.restoreFolder = restoreFolder;
+});
+// Soft delete a folder
+router.delete("/:id", async (req, res) => {
+    try {
+        const { id } = req.params;
+        const folder = await prismaClient_1.default.folder.update({
+            where: { id },
+            data: { is_deleted: true },
+        });
+        res.json({ message: "Folder deleted", folder });
+    }
+    catch (err) {
+        console.error(err);
+        res.status(500).json({ message: "Error deleting folder" });
+    }
+});
+exports.default = router;
 //# sourceMappingURL=folderController.js.map

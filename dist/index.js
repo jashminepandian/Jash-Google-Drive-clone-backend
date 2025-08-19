@@ -15,9 +15,9 @@ const prisma = new prisma_1.PrismaClient();
 // Import your route modules
 const auth_routes_1 = __importDefault(require("./routes/auth.routes"));
 const protected_routes_1 = __importDefault(require("./routes/protected.routes"));
-const files_1 = __importDefault(require("./routes/files")); // ✅ correct if files.ts exports default
+const files_1 = __importDefault(require("./routes/files"));
 const folders_1 = __importDefault(require("./routes/folders"));
-const search_1 = __importDefault(require("./routes/search")); // <-- Added search routes import
+const search_1 = __importDefault(require("./routes/search"));
 require("./config/passport"); // Initialize passport strategies
 // Debug logs to verify imports
 console.log('authRoutes:', auth_routes_1.default);
@@ -25,7 +25,7 @@ console.log('protectedRoutes:', protected_routes_1.default);
 console.log('fileRoutes:', files_1.default);
 console.log('typeof fileRoutes:', typeof files_1.default);
 console.log('folderRoutes:', folders_1.default);
-console.log('searchRoutes:', search_1.default); // <-- Log searchRoutes
+console.log('searchRoutes:', search_1.default);
 const app = (0, express_1.default)();
 // Middlewares
 app.use((0, cors_1.default)({ origin: process.env.FRONTEND_URL, credentials: true }));
@@ -48,7 +48,7 @@ app.use('/api/auth', auth_routes_1.default);
 app.use('/api', protected_routes_1.default);
 app.use('/api/files', files_1.default);
 app.use('/api/folders', folders_1.default);
-app.use('/api', search_1.default); // <-- Mounted search routes here
+app.use('/api', search_1.default);
 // Test route to verify Prisma DB connection
 app.get('/api/permissions', async (req, res) => {
     try {
@@ -60,21 +60,16 @@ app.get('/api/permissions', async (req, res) => {
         res.status(500).json({ error: 'Database fetch failed' });
     }
 });
+// Test route to verify server is running
+app.get('/', (_req, res) => {
+    res.send('Server is up and running!');
+});
 // Global error handler
 app.use((err, _req, res, _next) => {
     console.error('Unhandled error:', err);
     res.status(500).json({ error: 'Internal Server Error' });
 });
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-    console.log(`✅ Server running on port ${PORT}`);
-    console.log('🔐 Auth routes mounted at /api/auth');
-    console.log('📂 File routes mounted at /api/files');
-    console.log('📁 Folder routes mounted at /api/folders');
-    console.log('🔍 Search routes mounted at /api/search');
-});
-app.get('/', (req, res) => {
-    res.send('Server is up and running!');
-});
+// 👉 IMPORTANT: do NOT call app.listen() in a Vercel serverless function
+// Simply export the Express app
 exports.default = app;
 //# sourceMappingURL=index.js.map

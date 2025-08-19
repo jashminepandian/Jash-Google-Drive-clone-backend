@@ -9,24 +9,18 @@ const dotenv_1 = __importDefault(require("dotenv"));
 dotenv_1.default.config();
 const authenticateJWT = (req, res, next) => {
     const authHeader = req.headers.authorization;
-    if (!authHeader) {
-        return res.status(401).json({ message: "Authorization header missing" });
-    }
-    const token = authHeader.split(" ")[1];
-    if (!token) {
-        return res.status(401).json({ message: "Token missing" });
-    }
+    if (!authHeader)
+        return res.status(401).json({ message: 'Missing token' });
+    const token = authHeader.split(' ')[1];
+    if (!token)
+        return res.status(401).json({ message: 'Token missing' });
     try {
-        const secret = process.env.JWT_SECRET;
-        if (!secret) {
-            throw new Error("JWT_SECRET is not defined in environment variables");
-        }
-        const decoded = jsonwebtoken_1.default.verify(token, secret);
+        const decoded = jsonwebtoken_1.default.verify(token, process.env.JWT_SECRET);
         req.user = decoded;
         next();
     }
     catch (err) {
-        return res.status(403).json({ message: "Invalid or expired token" });
+        return res.status(403).json({ message: 'Invalid token' });
     }
 };
 exports.authenticateJWT = authenticateJWT;

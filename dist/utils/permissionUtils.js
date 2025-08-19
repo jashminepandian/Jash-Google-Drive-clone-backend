@@ -1,25 +1,48 @@
 "use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.checkFilePermission = checkFilePermission;
-const client_1 = require("@prisma/client");
-const prisma = new client_1.PrismaClient();
+exports.canModifyFileInFolder = exports.canAccessFolder = exports.canAccessFile = void 0;
+// src/utils/PermissionUtils.ts
+const prismaClient_1 = __importDefault(require("../prismaClient"));
 /**
- * Check if a user has the required role permission on a file.
- * @param fileId - the file's ID
- * @param userId - the user's ID
- * @param requiredRoles - array of allowed roles e.g. ["view", "edit", "owner"]
- * @returns boolean if user has required permission
+ * Check if a user has access to a specific file
+ * @param fileId - ID of the file
+ * @param userId - ID of the user
+ * @returns true if user owns the file, false otherwise
  */
-async function checkFilePermission(fileId, userId, requiredRoles) {
-    if (!fileId || !userId)
+const canAccessFile = async (fileId, userId) => {
+    const file = await prismaClient_1.default.file.findUnique({ where: { id: fileId } });
+    if (!file)
         return false;
-    const permission = await prisma.permissions.findFirst({
-        where: {
-            file_id: fileId,
-            shared_with: userId,
-            role: { in: requiredRoles },
-        },
-    });
-    return !!permission;
-}
+    return file.userId === userId;
+};
+exports.canAccessFile = canAccessFile;
+/**
+ * Check if a user has access to a specific folder
+ * @param folderId - ID of the folder
+ * @param userId - ID of the user
+ * @returns true if user owns the folder, false otherwise
+ */
+const canAccessFolder = async (folderId, userId) => {
+    const folder = await prismaClient_1.default.folder.findUnique({ where: { id: folderId } });
+    if (!folder)
+        return false;
+    return folder.userId === userId;
+};
+exports.canAccessFolder = canAccessFolder;
+/**
+ * Optional: Check if user can modify a file inside a folder
+ * @param fileId - ID of the file
+ * @param folderId - ID of the folder
+ * @param userId - ID of the user
+ */
+const canModifyFileInFolder = async (fileId, folderId, userId) => {
+    const file = await prismaClient_1.default.file.findUnique({ where: { id: fileId } });
+    if (!file || file.folderId !== folderId)
+        return false;
+    return file.userId === userId;
+};
+exports.canModifyFileInFolder = canModifyFileInFolder;
 //# sourceMappingURL=permissionUtils.js.map

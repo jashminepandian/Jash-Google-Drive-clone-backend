@@ -1,5 +1,3 @@
-import { Request, Response } from 'express';
-export declare const createShareLink: (req: Request, res: Response) => Promise<Response<any, Record<string, any>> | undefined>;
-export declare const getShareLinks: (req: Request, res: Response) => Promise<void>;
-export declare const deleteShareLink: (req: Request, res: Response) => Promise<Response<any, Record<string, any>> | undefined>;
+declare const router: import("express-serve-static-core").Router;
+export default router;
 //# sourceMappingURL=shareController.d.ts.map
