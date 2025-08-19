@@ -5,3 +5,5 @@ node_modules
 /src/generated/prisma
 
 .vercel
+"firebaseServiceAccountKey.json" 
+firebaseServiceAccountKey.json
