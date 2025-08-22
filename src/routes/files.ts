@@ -10,19 +10,19 @@ router.use(authenticateJWT);
 // Upload a new file
 router.post("/", async (req: Request, res: Response) => {
   try {
-    const { name, path, size, type, folderId } = req.body;
+    const { name, path, size, type, folder_id } = req.body;
     if (!name || !path) {
       return res.status(400).json({ message: "Name and path required" });
     }
 
-    const file = await prisma.file.create({
+    const file = await prisma.files.create({
       data: {
         name,
         path,
-        size: size || 0,
+        size: size || BigInt(0),
         type: type || null,
-        folderId: folderId || null,
-        userId: req.user!.id, // thanks to express.d.ts
+        folder_id: folder_id || null,
+        user_id: req.user!.id, // thanks to express.d.ts
       },
     });
 
@@ -36,9 +36,9 @@ router.post("/", async (req: Request, res: Response) => {
 // Get all files for current user
 router.get("/", async (req: Request, res: Response) => {
   try {
-    const files = await prisma.file.findMany({
-      where: { userId: req.user!.id },
-      orderBy: { createdAt: "desc" },
+    const files = await prisma.files.findMany({
+      where: { user_id: req.user!.id },
+      orderBy: { created_at: "desc" },
     });
     res.json(files);
   } catch (error) {
@@ -51,7 +51,7 @@ router.get("/", async (req: Request, res: Response) => {
 router.get("/:id", async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-    const file = await prisma.file.findUnique({ where: { id } });
+    const file = await prisma.files.findUnique({ where: { id } });
     if (!file) {
       return res.status(404).json({ message: "File not found" });
     }
@@ -65,35 +65,50 @@ router.get("/:id", async (req: Request, res: Response) => {
 // Create share link
 router.post("/share", async (req: Request, res: Response) => {
   try {
-    const { fileId } = req.body;
+    const { fileId, role = "viewer", expiresIn = 24 } = req.body;
     if (!fileId) {
       return res.status(400).json({ message: "File ID required" });
     }
 
-    const token = Math.random().toString(36).substring(2);
+    const expiresAt = new Date();
+    expiresAt.setHours(expiresAt.getHours() + expiresIn);
 
-    const share = await prisma.shareLink.create({
-      data: { token, fileId },
+    const share = await prisma.shareLinks.create({
+      data: {
+        userId: req.user!.id,
+        fileId,
+        role,
+        createdBy: req.user!.id,
+        expiresAt,
+      },
     });
 
-    res.json({ message: "Share link created", token: share.token });
+    res.json({ message: "Share link created", shareId: share.id });
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Error creating share link" });
   }
 });
 
-// Get shared file by token (no auth needed)
-router.get("/share/:token", async (req: Request, res: Response) => {
+// Get shared file by shareLink id
+router.get("/share/:id", async (req: Request, res: Response) => {
   try {
-    const { token } = req.params;
-    const share = await prisma.shareLink.findUnique({ where: { token } });
+    const { id } = req.params;
+    const share = await prisma.shareLinks.findUnique({
+      where: { id },
+      include: { file: true },
+    });
+
     if (!share) {
       return res.status(404).json({ message: "Share link not found" });
     }
 
-    const file = await prisma.file.findUnique({ where: { id: share.fileId } });
-    res.json(file);
+    // check expiry
+    if (new Date() > share.expiresAt) {
+      return res.status(410).json({ message: "Share link expired" });
+    }
+
+    res.json(share.file);
   } catch (error) {
     console.error(error);
     res.status(500).json({ message: "Error fetching shared file" });
