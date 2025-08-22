@@ -22,8 +22,12 @@ require("./config/passport"); // passport strategies
 
 const app = express();
 
+// Middlewares
 app.use(
-  cors({ origin: process.env.FRONTEND_URL, credentials: true })
+  cors({
+    origin: process.env.FRONTEND_URL || "*", // fallback for Render
+    credentials: true,
+  })
 );
 app.use(express.json());
 app.use(cookieParser());
@@ -55,7 +59,7 @@ app.get("/api/permissions", async (req, res) => {
 
 // Root route
 app.get("/", (_req, res) => {
-  res.send("Server is up and running!");
+  res.send("✅ Backend is live and running on Render!");
 });
 
 // Global error handler
@@ -64,4 +68,8 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: "Internal Server Error" });
 });
 
-module.exports = app;
+// ✅ Start the server (important for Render!)
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log(`🚀 Server running on port ${PORT}`);
+});
