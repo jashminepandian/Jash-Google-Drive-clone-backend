@@ -1,12 +1,14 @@
-import express from 'express';
-import passport from 'passport';
-import { login, signup, refresh, logout } from '../controllers/auth.controller';
-import { googleCallbackHandler } from '../controllers/google.controller';
+// src/routes/auth.routes.js
+const express = require('express');
+const passport = require('passport');
+const { login, signup, refresh, logout } = require('../controllers/auth.controller.js');
+const { googleCallbackHandler } = require('../controllers/google.controller.js');
 
 const router = express.Router();
 
 console.log("Auth routes loaded");
 
+// Auth endpoints
 router.post('/register', signup);
 router.post('/signup', signup);
 router.post('/login', login);
@@ -20,9 +22,10 @@ router.get('/test', (req, res) => {
 
 // Google OAuth
 router.get('/google', passport.authenticate('google', { scope: ['profile', 'email'], session: false }));
-router.get('/google/callback', 
+router.get(
+  '/google/callback',
   passport.authenticate('google', { session: false, failureRedirect: `${process.env.FRONTEND_URL}/auth/failure` }),
   googleCallbackHandler
 );
 
-export default router;
+module.exports = router;
