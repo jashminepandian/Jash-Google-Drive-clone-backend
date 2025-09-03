@@ -7,3 +7,33 @@ node_modules
 .vercel
 "firebaseServiceAccountKey.json" 
 firebaseServiceAccountKey.json
+
+# Ignore frontend project (it has its own repo)
+my-frontend/
+
+# Node modules
+node_modules/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment files
+.env
+.env.local
+
+# Build output
+dist/
+build/
+.cache/
+
+# TypeScript build files
+*.tsbuildinfo
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
