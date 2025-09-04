@@ -1,25 +1,18 @@
-// src/middlewares/authMiddleware.ts
-import { Request, Response, NextFunction } from 'express';
-import jwt from 'jsonwebtoken';
-import dotenv from 'dotenv';
-dotenv.config();
-
-export interface AuthRequest extends Request {
-  user?: any;
+import * as jwt from "jsonwebtoken";
+export function authenticateJWT(req, res, next) {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        return res.status(401).json({ message: "Authorization header missing or invalid" });
+    }
+    const token = authHeader.split(" ")[1];
+    try {
+        const secret = process.env.JWT_SECRET || "default_secret";
+        const decoded = jwt.verify(token, secret);
+        req.user = decoded;
+        next();
+    }
+    catch (err) {
+        console.error("JWT verification failed:", err);
+        return res.status(403).json({ message: "Invalid or expired token" });
+    }
 }
-
-export const authenticateJWT = (req: AuthRequest, res: Response, next: NextFunction) => {
-  const authHeader = req.headers.authorization;
-  if (!authHeader) return res.status(401).json({ message: 'Missing token' });
-
-  const token = authHeader.split(' ')[1];
-  if (!token) return res.status(401).json({ message: 'Token missing' });
-
-  try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET!) as any;
-    req.user = decoded;
-    next();
-  } catch (err) {
-    return res.status(403).json({ message: 'Invalid token' });
-  }
-};
